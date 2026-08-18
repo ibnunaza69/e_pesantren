@@ -73,3 +73,66 @@ Setelah setiap batch kerja, laporkan:
 - Conan/Ubay boleh mengerjakan coding, debugging, refactor, dan audit lokal di repo ini
 - Hasil kerja harus selalu bisa direview Master Ibnu sebelum terhubung ke GitHub
 - Repo lokal menjadi ruang eksperimen aman; GitHub menjadi ruang publish setelah approval
+
+## SOP Rebuild VPS Setelah PR Sudah Merge ke `main`
+Workflow ini dipakai kalau perubahan e_pesantren sudah di-merge ke `main` oleh Irfdigiprod lalu aplikasi live di VPS perlu diperbarui.
+
+### Prinsip
+1. **Asumsi default deploy via Docker Compose** sampai terbukti memakai mekanisme lain.
+2. **Jangan rebuild buta** — cek dulu path repo live, branch aktif, status container, dan metode deploy di VPS.
+3. **Jangan ubah secret/config** saat rebuild rutin kecuali memang ada kebutuhan perubahan environment.
+4. **Verifikasi sesudah rebuild wajib ada** — minimal status container dan log singkat.
+5. **Kalau akses SSH belum valid, stop di tahap persiapan** dan minta kredensial/path yang benar.
+
+### Checklist Sebelum Rebuild
+- Pastikan PR/branch target memang sudah merge ke `main`
+- Pastikan ada info berikut:
+  - host/IP VPS
+  - user SSH
+  - metode auth (password / SSH key)
+  - path project live e_pesantren di VPS
+- Pastikan deploy live memang mengacu ke repo yang sama
+- Cek apakah service live memakai `docker compose`, `docker-compose`, atau mekanisme panel lain
+
+### Urutan Eksekusi Aman di VPS
+```bash
+cd /path/ke/e_pesantren
+git status
+git branch --show-current
+git pull origin main
+docker compose ps
+docker compose up -d --build
+docker compose ps
+docker compose logs --tail=100
+```
+
+### Jika Hanya Perlu Rebuild Service Tertentu
+```bash
+docker compose up -d --build backend
+```
+atau
+```bash
+docker compose up -d --build frontend
+```
+
+### Verifikasi Minimal Setelah Rebuild
+- `git branch --show-current` menunjukkan branch live yang benar
+- `git log -1 --oneline` sesuai commit merge terbaru
+- `docker compose ps` menunjukkan container up
+- `docker compose logs --tail=100` tidak menunjukkan error fatal berulang
+- Jika perlu, cek endpoint backend/frontend yang hidup
+
+### Kapan Harus Stop dan Tanya Dulu
+- Path project live belum jelas
+- Login SSH gagal / auth ditolak
+- VPS ternyata tidak memakai Docker Compose
+- `git pull` memunculkan conflict atau perubahan lokal tak terduga
+- Container gagal start atau log menunjukkan error migrasi/config
+
+### Output Laporan Setelah Rebuild
+Laporkan minimal:
+- host/path yang dikerjakan
+- commit live terbaru
+- service yang direbuild
+- hasil `docker compose ps`
+- error/log penting kalau ada
